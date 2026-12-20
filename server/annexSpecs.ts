@@ -5,7 +5,7 @@ function hashSpec(obj: unknown): string {
   return `sha256:${crypto.createHash('sha256').update(JSON.stringify(obj)).digest('hex')}`;
 }
 
-export const ANNEX_BUNDLE_VERSION = 'annex-1.1.0';
+export const ANNEX_BUNDLE_VERSION = 'annex-1.2.0';
 
 const RAW_SPECS: Array<Omit<RepositorySpecRecord, 'specSha256'>> = [
   {
@@ -298,6 +298,30 @@ const RAW_SPECS: Array<Omit<RepositorySpecRecord, 'specSha256'>> = [
       'qr_and_barcode_slots_supported_on_a4_a5_thermal',
       'csv_export_neutralizes_formula_injection_with_bom',
       'report_filters_date_owner_beneficiary_supported',
+    ],
+  },
+  {
+    specCode: 'SPEC_14_FULL_ROLE_DASHBOARDS',
+    sortOrder: 14,
+    version: '1.0.0',
+    titleEn: 'Full-Dashboard Mandate for Every User Role',
+    titleAr: 'إلزامية بناء كل لوحة تحكم كاملةً لكل دور مستخدم',
+    summaryAr: 'يجب بناء لوحة تحكم إنتاجية كاملة (مسارات، واجهة عربية RTL، CRUD كامل، API خلفي، حراس RBAC، خدمات مشتركة، وحالات التحميل والفراغ والتحقق و403 والخطأ) لكل دور في user_roles[] دون أي TODO أو اختصارات، مع حظر التصدير حتى اجتياز الفحص 100%.',
+    owningAgents: ['architect_agent', 'backend_coder_agent', 'frontend_coder_agent', 'qa_tester_agent', 'packager_agent'],
+    isMandatory: true,
+    contractJson: {
+      applies_to: 'all_roles_in_user_roles',
+      required_artifacts_per_role: ['dashboard.routes.ts', 'DashboardPage.tsx', 'role.routes.ts'],
+      required_states: ['loading', 'empty', 'validation', '403', 'error'],
+      required_services: ['/api/v1/files', '/api/v1/messages', '/api/v1/notifications', '/api/v1/print', '/api/v1/reports'],
+      forbidden_patterns: ['TODO', 'FIXME', 'coming soon', 'stub', 'repeat the same pattern'],
+      export_blocker: true,
+    },
+    validationRules: [
+      'every_role_has_complete_routes_frontend_and_backend',
+      'zero_todo_stubs_or_coming_soon_placeholders',
+      'full_crud_limit_next_prev_and_audit_timestamps',
+      'export_blocked_until_100_percent_role_completeness',
     ],
   },
 ];

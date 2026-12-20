@@ -81,8 +81,10 @@ export function LivePipelineView({
   };
 
   const passedComplianceCount = (project.specCompliance ?? []).filter((c) => c.verdict === 'PASS').length;
-  const totalComplianceCount = (project.specCompliance ?? []).length || 13;
+  const totalComplianceCount = (project.specCompliance ?? []).length || 14;
   const integrityVerified = project.masterRepoIntegrity !== false;
+  const dashboardsComplete = project.dashboardCompleteness ? project.dashboardCompleteness.allPassed : true;
+  const exportAllowed = integrityVerified && dashboardsComplete;
 
   return (
     <div className="space-y-6">
@@ -150,7 +152,7 @@ export function LivePipelineView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {project.lifecycleStatus === 'COMPLETED' && integrityVerified && (
+          {project.lifecycleStatus === 'COMPLETED' && exportAllowed && (
             <a
               href={`/api/projects/${project.id}/export.zip`}
               className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
@@ -163,6 +165,14 @@ export function LivePipelineView({
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-800">
               <AlertTriangle className="h-4 w-4" />
               <span>التنزيل موقوف: فشل التحقق من سلامة المخزن الخام</span>
+            </span>
+          )}
+          {project.lifecycleStatus === 'COMPLETED' && integrityVerified && !dashboardsComplete && (
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900">
+              <AlertTriangle className="h-4 w-4" />
+              <span>
+                التنزيل محظور: لوحات أدوار غير مكتملة ({project.dashboardCompleteness?.passedRoles ?? 0}/{project.dashboardCompleteness?.totalRoles ?? project.userRoles.length})
+              </span>
             </span>
           )}
           {project.lifecycleStatus !== 'ACTIVE_PIPELINE' && (
@@ -193,16 +203,26 @@ export function LivePipelineView({
                 {project.exportManifest.annexSpecsVerified
                   ? ` · امتثال الملحق (${passedComplianceCount}/${totalComplianceCount})`
                   : ''}
+                {project.dashboardCompleteness
+                  ? ` · لوحات الأدوار (${project.dashboardCompleteness.passedRoles}/${project.dashboardCompleteness.totalRoles})`
+                  : ''}
               </p>
             </div>
           </div>
-          <a
-            href={`/api/projects/${project.id}/export.zip`}
-            className="inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>تنزيل المشروع بصيغة ZIP</span>
-          </a>
+          {exportAllowed ? (
+            <a
+              href={`/api/projects/${project.id}/export.zip`}
+              className="inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>تنزيل المشروع بصيغة ZIP</span>
+            </a>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
+              <AlertTriangle className="h-3.5 w-3.5" />
+              <span>التنزيل محظور لحين استكمال الفحص</span>
+            </span>
+          )}
         </div>
       )}
 

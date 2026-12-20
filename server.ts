@@ -19,6 +19,7 @@ import {
   verifyMasterRepoAgainstHash,
 } from './server/derivation.js';
 import { loadState, saveState } from './server/store.js';
+import { auditRoleDashboardsCompleteness } from './server/dashboardCompleteness.js';
 import { buildProjectZipBuffer } from './server/zipPackager.js';
 
 dotenv.config();
@@ -144,6 +145,18 @@ async function startServer() {
     });
   });
 
+  app.get('/api/projects/:id/dashboard-completeness', (req, res) => {
+    const project = loadState().projects.find((p) => p.id === req.params.id);
+    if (!project) {
+      res.status(404).json({ error: 'المشروع غير موجود.' });
+      return;
+    }
+    const report = auditRoleDashboardsCompleteness(project);
+    project.dashboardCompleteness = report;
+    saveState();
+    res.json(report);
+  });
+
   app.delete('/api/projects/:id', (req, res) => {
     const state = loadState();
     const idx = state.projects.findIndex((p) => p.id === req.params.id);
@@ -238,6 +251,17 @@ async function startServer() {
         res.status(409).json({
           error: 'تم تعليق التصدير: تعذر التحقق من سلامة مخزن المصنع الخام (master_repo_integrity = false).',
           code: 'MASTER_REPO_INTEGRITY_FAILED',
+        });
+        return;
+      }
+
+      const completeness = auditRoleDashboardsCompleteness(project);
+      project.dashboardCompleteness = completeness;
+      if (!completeness.allPassed) {
+        res.status(409).json({
+          error: `تم حظر التصدير: توجد لوحات أدوار غير مكتملة (${completeness.failedRoleKeys.join(', ')}). يجب اكتمال 100% من لوحات الأدوار قبل التنزيل.`,
+          code: 'INCOMPLETE_ROLE_DASHBOARDS',
+          dashboardCompleteness: completeness,
         });
         return;
       }

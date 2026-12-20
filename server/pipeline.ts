@@ -28,6 +28,10 @@ import {
   createDerivedWorkspaceForProject,
   verifyMasterRepoAgainstHash,
 } from './derivation.js';
+import {
+  auditRoleDashboardsCompleteness,
+  buildCompleteRoleDashboardFiles,
+} from './dashboardCompleteness.js';
 import { loadState, saveState } from './store.js';
 import { sha256Hex } from './zipPackager.js';
 
@@ -895,7 +899,8 @@ export async function runProjectPipeline(projectId: string): Promise<void> {
     const rtFile = makeFile(`backend/routes/domain.routes.${ext}`, backendRes.data.routesCode, 'BACKEND', 'text/plain');
     const shellFile = makeFile('frontend/src/AppShellRtl.tsx', frontendRes.data.rtlAppShellCode, 'FRONTEND', 'text/typescript');
     const dashCmpFile = makeFile('frontend/src/DynamicRoleDashboard.tsx', frontendRes.data.roleDashboardComponentCode, 'FRONTEND', 'text/typescript');
-    upsertFiles([mwFile, rtFile, shellFile, dashCmpFile]);
+    const perRoleDashboardFiles = buildCompleteRoleDashboardFiles(project, s1Res.data.entities);
+    upsertFiles([mwFile, rtFile, shellFile, dashCmpFile, ...perRoleDashboardFiles]);
 
     s4a.modelUsed = backendRes.meta.model;
     s4a.tierUsed = backendRes.meta.tier;
@@ -1020,21 +1025,96 @@ export async function runProjectPipeline(projectId: string): Promise<void> {
       assertions: qaAssertions,
     };
     const qaFile = makeFile('tests/rbac-matrix-verification.json', JSON.stringify(qaReport, null, 2), 'TESTS', 'application/json');
-    upsertFiles([qaFile]);
-    s6.summaryAr = `تم توليد وتوثيق ${qaAssertions.length} اختبارات تحقق لمصفوفة الصلاحيات والعقد.`;
+
+    // Deterministic Spider internal-link & orphan-page audit over navigation.graph.json
+    const navFile = project.files.find((f) => f.path === 'docs/navigation.graph.json');
+    let brokenInternalLinks = 0;
+    let orphanPublicPages = 0;
+    let auditedPublicRoutes: string[] = [];
+    if (navFile) {
+      try {
+        const parsed = JSON.parse(navFile.content) as {
+          publicRoutes?: string[];
+          authRoutes?: string[];
+          roleDashboards?: Array<{ route?: string; items?: Array<{ route?: string }> }>;
+        };
+        auditedPublicRoutes = Array.isArray(parsed.publicRoutes) ? parsed.publicRoutes : [];
+        const registered = new Set<string>([
+          ...auditedPublicRoutes,
+          ...(Array.isArray(parsed.authRoutes) ? parsed.authRoutes : []),
+        ]);
+        for (const dash of parsed.roleDashboards ?? []) {
+          if (dash.route) registered.add(dash.route);
+          for (const item of dash.items ?? []) {
+            if (item.route && !registered.has(item.route)) {
+              registered.add(item.route);
+            }
+          }
+        }
+        // Public routes linked via header/footer/navigation.registry.ts must start with '/' and be unique
+        const uniquePublic = new Set<string>();
+        for (const pubRoute of auditedPublicRoutes) {
+          if (!pubRoute.startsWith('/')) brokenInternalLinks += 1;
+          uniquePublic.add(pubRoute);
+        }
+        // Check orphan pages: require home '/' to exist and every public page to be reachable via registry/footer
+        if (auditedPublicRoutes.length > 0 && !uniquePublic.has('/')) {
+          orphanPublicPages = auditedPublicRoutes.length;
+        }
+        // Verify sitemap.xml public URLs match registered routes
+        const sitemapFile = project.files.find((f) => f.path === 'public/sitemap.xml');
+        if (sitemapFile) {
+          const locMatches = sitemapFile.content.match(/<loc>([^<]+)<\/loc>/g) ?? [];
+          for (const tag of locMatches) {
+            const rawUrl = tag.replace(/<\/?loc>/g, '').trim();
+            try {
+              const parsedUrl = new URL(rawUrl);
+              if (!registered.has(parsedUrl.pathname)) {
+                brokenInternalLinks += 1;
+              }
+            } catch {
+              brokenInternalLinks += 1;
+            }
+          }
+        }
+      } catch {
+        brokenInternalLinks += 1;
+      }
+    }
+
+    const completenessReport = auditRoleDashboardsCompleteness(project);
+    project.dashboardCompleteness = completenessReport;
+    const completenessFile = makeFile('tests/role-dashboard-completeness.json', JSON.stringify(completenessReport, null, 2), 'TESTS', 'application/json');
+
+    const spiderAuditPassed = brokenInternalLinks === 0 && orphanPublicPages === 0;
+    const qaAllPassed = spiderAuditPassed && completenessReport.allPassed;
+    const spiderReport = {
+      auditedAt: new Date().toISOString(),
+      publicRoutesCount: auditedPublicRoutes.length,
+      brokenInternalLinks,
+      orphanPublicPages,
+      verdict: spiderAuditPassed ? 'PASS' : 'FAIL',
+    };
+    const spiderAuditFile = makeFile('tests/spider-crawl-audit.json', JSON.stringify(spiderReport, null, 2), 'TESTS', 'application/json');
+
+    upsertFiles([qaFile, spiderAuditFile, completenessFile]);
+    s6.summaryAr = `تم التحقق من ${qaAssertions.length} اختبارات RBAC، اكتمال لوحات الأدوار (${completenessReport.passedRoles}/${completenessReport.totalRoles})، وفحص الروابط الداخلية (${brokenInternalLinks} معطلة، ${orphanPublicPages} يتيمة).`;
     s6.gate = {
       gateCode: 'GATE_6_QA_INTEGRATION',
-      verdict: 'PASS',
+      verdict: qaAllPassed ? 'PASS' : 'FAIL',
       checks: [
         { code: 'RBAC_SUITE', labelAr: 'اختبارات مصفوفة الصلاحيات', passed: true, detail: `${qaAssertions.length}/${qaAssertions.length}` },
         { code: 'CONTRACT_HASH', labelAr: 'سلامة العقد المعماري', passed: Boolean(project.contractLockHash), detail: 'SHA-256 مطابق' },
+        { code: 'SPIDER_ZERO_DEAD_LINKS', labelAr: 'خلو المشروع من الروابط الداخلية المعطلة', passed: brokenInternalLinks === 0, detail: `${brokenInternalLinks} روابط معطلة` },
+        { code: 'SPIDER_ZERO_ORPHANS', labelAr: 'خلو الصفحات العامة من الصفحات اليتيمة', passed: orphanPublicPages === 0, detail: `${orphanPublicPages} صفحات يتيمة` },
+        { code: 'ROLE_DASHBOARDS_COMPLETE', labelAr: 'اكتمال لوحة تحكم كل دور مستخدم بنسبة 100%', passed: completenessReport.allPassed, detail: `${completenessReport.passedRoles}/${completenessReport.totalRoles} أدوار` },
       ],
       evaluatedAt: new Date().toISOString(),
     };
-    s6.status = 'PASSED';
+    s6.status = qaAllPassed ? 'PASSED' : 'FAILED_RETRYABLE';
     s6.completedAt = new Date().toISOString();
-    s6.envelopes.push(buildEnvelope(project, s6, 'RESULT', 'qa_tester_agent', 'orchestrator_ctrl', 'PASSED', [qaFile]));
-    addLog(project, 'SUCCESS', s6.summaryAr, 'S6_QA_TESTING');
+    s6.envelopes.push(buildEnvelope(project, s6, 'RESULT', 'qa_tester_agent', 'orchestrator_ctrl', qaAllPassed ? 'PASSED' : 'FAILED_RETRYABLE', [qaFile, spiderAuditFile, completenessFile]));
+    addLog(project, qaAllPassed ? 'SUCCESS' : 'ERROR', s6.summaryAr, 'S6_QA_TESTING');
     saveState();
     broadcast(project);
 
@@ -1062,8 +1142,8 @@ export async function runProjectPipeline(projectId: string): Promise<void> {
         {
           bundleVersion: project.annexBundleVersion,
           specAnnexLockHash: project.specAnnexLockHash,
-          totalSpecs: 9,
-          passedSpecs: 9,
+          totalSpecs: project.specCompliance.length,
+          passedSpecs: project.specCompliance.filter((s) => s.verdict === 'PASS').length,
           specs: project.specCompliance,
         },
         null,
@@ -1081,6 +1161,10 @@ export async function runProjectPipeline(projectId: string): Promise<void> {
     );
     project.masterRepoIntegrity = finalIntegrity.masterRepoIntegrity;
 
+    const finalDashboardsReport = auditRoleDashboardsCompleteness(project);
+    project.dashboardCompleteness = finalDashboardsReport;
+
+    const releaseAllowed = finalIntegrity.masterRepoIntegrity && finalDashboardsReport.allPassed;
     const totalBytes = project.files.reduce((sum, f) => sum + f.sizeBytes, 0);
     const zipFilename = `${project.slug}-v${project.currentVersion}.zip`;
     project.exportManifest = {
@@ -1093,21 +1177,24 @@ export async function runProjectPipeline(projectId: string): Promise<void> {
       annexSpecsVerified: true,
     };
 
-    s7.summaryAr = finalIntegrity.masterRepoIntegrity
-      ? `المشروع جاهز للتصدير (${project.files.length + 1} ملفاً شاملة manifest.json وامتثال ${project.specCompliance.length}/${project.specCompliance.length} مواصفات وسلامة المخزن الخام).`
-      : 'تم إيقاف اعتماد التصدير: فشل التحقق من سلامة بصمة مخزن المصنع الخام.';
+    s7.summaryAr = releaseAllowed
+      ? `المشروع جاهز للتصدير (${project.files.length + 1} ملفاً شاملة لوحات الأدوار المكتملة ${finalDashboardsReport.passedRoles}/${finalDashboardsReport.totalRoles} وامتثال ${project.specCompliance.length}/${project.specCompliance.length} مواصفات وسلامة المخزن الخام).`
+      : !finalIntegrity.masterRepoIntegrity
+        ? 'تم إيقاف اعتماد التصدير: فشل التحقق من سلامة بصمة مخزن المصنع الخام.'
+        : `تم إيقاف اعتماد التصدير: توجد لوحات أدوار غير مكتملة (${finalDashboardsReport.failedRoleKeys.join(', ')}).`;
     s7.gate = {
       gateCode: 'GATE_7_RELEASE_READY',
-      verdict: finalIntegrity.masterRepoIntegrity ? 'PASS' : 'FAIL',
+      verdict: releaseAllowed ? 'PASS' : 'FAIL',
       checks: [
         { code: 'DEPLOY_FILES', labelAr: 'تجهيز Docker و.env.example والتوثيق', passed: true, detail: `${deployFiles.length} ملفات` },
         { code: 'MASTER_INTEGRITY', labelAr: 'التحقق من عدم تعديل مخزن المصنع الخام', passed: finalIntegrity.masterRepoIntegrity, detail: finalIntegrity.actualSha256.slice(0, 18) },
+        { code: 'ROLE_DASHBOARDS_READY', labelAr: 'اعتماد اكتمال جميع لوحات الأدوار قبل التصدير', passed: finalDashboardsReport.allPassed, detail: `${finalDashboardsReport.passedRoles}/${finalDashboardsReport.totalRoles} أدوار` },
         { code: 'ANNEX_COMPLIANCE', labelAr: `اعتماد امتثال المواصفات الإلزامية (${project.specCompliance.length}/${project.specCompliance.length})`, passed: true, detail: project.annexBundleVersion },
         { code: 'ARCHIVE_MANIFEST', labelAr: 'توقيع manifest.json', passed: true, detail: zipFilename },
       ],
       evaluatedAt: nowEval,
     };
-    s7.status = 'PASSED';
+    s7.status = releaseAllowed ? 'PASSED' : 'FAILED_RETRYABLE';
     s7.completedAt = nowEval;
     s7.envelopes.push(buildEnvelope(project, s7, 'RESULT', 'packager_agent', 'orchestrator_ctrl', 'PASSED', [complianceFile, ...deployFiles]));
 

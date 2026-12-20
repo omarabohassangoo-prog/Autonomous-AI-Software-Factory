@@ -10,3 +10,4 @@ export * from './actions.js';
 export * from './router.js';
 export * from './api.js';
 export * from './derivation.engine.js';
+export * from './dashboard-completeness.js';

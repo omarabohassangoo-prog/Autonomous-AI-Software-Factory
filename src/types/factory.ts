@@ -50,7 +50,8 @@ export type AnnexSpecCode =
   | 'SPEC_10_FILES_VAULT_PROTECTION'
   | 'SPEC_11_CRUD_LOOKUP_OWNERSHIP'
   | 'SPEC_12_NOTIFICATIONS_BENEFICIARY_HOOKS'
-  | 'SPEC_13_PRINTING_REPORTING';
+  | 'SPEC_13_PRINTING_REPORTING'
+  | 'SPEC_14_FULL_ROLE_DASHBOARDS';
 
 export type ThemeVariant = 'Light' | 'Dark' | 'BlueTheme' | 'HighContrast' | 'Glassmorphism';
 export type BreakpointTarget = 'PHONE_320' | 'TABLET_768' | 'DESKTOP_1280';
@@ -264,6 +265,32 @@ export interface DerivationManifestSummary {
   createdAt: string;
 }
 
+export interface RoleDashboardCompletenessItem {
+  roleKey: string;
+  roleLabelAr: string;
+  routePath: string;
+  passed: boolean;
+  hasRoutesFile: boolean;
+  hasFrontendComponent: boolean;
+  hasBackendApi: boolean;
+  hasRbacRules: boolean;
+  hasRtlAndShell: boolean;
+  hasCrudPagination: boolean;
+  hasSoftDeleteAndAudit: boolean;
+  hasStateCoverage: boolean;
+  hasSharedServices: boolean;
+  forbiddenPatternsFound: string[];
+}
+
+export interface DashboardCompletenessReport {
+  allPassed: boolean;
+  totalRoles: number;
+  passedRoles: number;
+  failedRoleKeys: string[];
+  checkedAt: string;
+  roles: RoleDashboardCompletenessItem[];
+}
+
 export interface ProjectRecord {
   id: string;
   slug: string;
@@ -286,6 +313,7 @@ export interface ProjectRecord {
   gapAnalysis?: GapAnalysisItem[];
   derivationManifest?: DerivationManifestSummary | null;
   masterRepoIntegrity?: boolean;
+  dashboardCompleteness?: DashboardCompletenessReport | null;
   lifecycleStatus: ProjectLifecycle;
   currentVersion: string;
   contractLockHash: string | null;

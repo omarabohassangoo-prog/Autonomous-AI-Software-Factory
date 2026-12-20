@@ -51,6 +51,8 @@ const BATCH_LABELS_AR: Record<number, string> = {
   6: 'الدفعة 6: لوحات التحكم والصفحات المشتركة',
   7: 'الدفعة 7: الملفات وCRUD والبحث والصلاحيات',
   8: 'الدفعة 8: الإشعارات والطباعة والتقارير',
+  9: 'الدفعة 9: الإعلانات والتحليلات وSEO',
+  10: 'الدفعة 10: محرك الروابط الداخلية Spider',
 };
 
 const ALLOWED_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.json', '.md', '.css']);
@@ -67,8 +69,17 @@ function classifyBatch(relPath: string): number {
   if (normalized.startsWith('src/security/')) {
     return 2;
   }
+  if (
+    normalized.startsWith('src/services/growth/') ||
+    normalized.startsWith('src/pages/admin/growth/')
+  ) {
+    return 9;
+  }
   if (normalized.startsWith('src/services/')) {
     return 3;
+  }
+  if (normalized.startsWith('src/seo/spider/')) {
+    return 10;
   }
   if (normalized.startsWith('src/theme/') || normalized.startsWith('src/layout/')) {
     return 4;
@@ -119,7 +130,7 @@ export function listRepoLibraryCatalog(): RepoLibraryCatalog {
   });
 
   const batchCounts = new Map<number, number>();
-  for (let b = 1; b <= 8; b += 1) {
+  for (let b = 1; b <= 10; b += 1) {
     batchCounts.set(b, 0);
   }
 
@@ -146,7 +157,7 @@ export function listRepoLibraryCatalog(): RepoLibraryCatalog {
     });
   }
 
-  const batches: RepoLibraryBatchSummary[] = [1, 2, 3, 4, 5, 6, 7, 8].map((batch) => ({
+  const batches: RepoLibraryBatchSummary[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((batch) => ({
     batch,
     labelAr: BATCH_LABELS_AR[batch],
     fileCount: batchCounts.get(batch) ?? 0,
