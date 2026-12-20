@@ -14,3 +14,9 @@ export { AppHeader, type AppHeaderProps, type AppHeaderUser } from './AppHeader.
 export { AppBody, type AppBodyProps } from './AppBody.js';
 export { AppFooter, type AppFooterProps, type SocialLinkItem } from './AppFooter.js';
 export { AppShell, type AppShellProps } from './AppShell.js';
+export {
+  BootRouteGuard,
+  useBootSessionRouter,
+  type BootRouteGuardProps,
+  type UseBootSessionRouterOptions,
+} from './BootRouteGuard.js';

@@ -12,6 +12,8 @@ export const LIFECYCLE_LABELS_AR: Record<ProjectLifecycle, string> = {
   ACTIVE_PIPELINE: 'قيد التنفيذ',
   PAUSED_QUOTA_WAIT: 'بانتظار الحصة',
   ESCALATED_HITL: 'يتطلب مراجعة بشرية',
+  paused_at_fault: 'متوقف عند نقطة خطأ (جاهز للاستئناف)',
+  blocked_cohesion_repair: 'محظور الترابط (بعد محاولات الإصلاح)',
   COMPLETED: 'مكتمل وجاهز للتنزيل',
   FAILED: 'تعثر التنفيذ',
 };
@@ -95,6 +97,8 @@ export function statusTextTone(status: TaskStatus | ProjectLifecycle): string {
     case 'RETRYING':
       return 'text-amber-700';
     case 'ESCALATED_HITL':
+    case 'paused_at_fault':
+    case 'blocked_cohesion_repair':
     case 'FAILED':
     case 'FAILED_FATAL':
     case 'FAILED_RETRYABLE':

@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Copy,
   Download,
+  Play,
   RefreshCw,
 } from 'lucide-react';
 import type { ProjectRecord, StageId } from '../types/factory';
@@ -21,6 +22,7 @@ import {
 interface LivePipelineViewProps {
   project: ProjectRecord;
   onProjectUpdate: (updated: ProjectRecord) => void;
+  onResumeProject: (projectId: string) => Promise<void>;
   onRetryProject: (projectId: string) => Promise<void>;
   onBack: () => void;
 }
@@ -30,12 +32,14 @@ type InspectorTab = 'overview' | 'derivation' | 'compliance' | 'rbac' | 'dashboa
 export function LivePipelineView({
   project,
   onProjectUpdate,
+  onResumeProject,
   onRetryProject,
   onBack,
 }: LivePipelineViewProps) {
   const [selectedStageId, setSelectedStageId] = useState<StageId>(
-    project.stages.find((s) => s.status === 'RUNNING')?.stageId ??
-      project.stages.find((s) => s.status === 'ESCALATED_HITL')?.stageId ??
+    project.faultCheckpoint?.stage ??
+      project.stages.find((s) => s.status === 'RUNNING')?.stageId ??
+      project.stages.find((s) => s.status === 'FAILED_RETRYABLE' || s.status === 'ESCALATED_HITL')?.stageId ??
       project.stages[0]?.stageId ??
       'S0_INTAKE',
   );
@@ -81,10 +85,18 @@ export function LivePipelineView({
   };
 
   const passedComplianceCount = (project.specCompliance ?? []).filter((c) => c.verdict === 'PASS').length;
-  const totalComplianceCount = (project.specCompliance ?? []).length || 14;
+  const totalComplianceCount = (project.specCompliance ?? []).length || 16;
   const integrityVerified = project.masterRepoIntegrity !== false;
   const dashboardsComplete = project.dashboardCompleteness ? project.dashboardCompleteness.allPassed : true;
-  const exportAllowed = integrityVerified && dashboardsComplete;
+  const cohesionPassed =
+    project.lifecycleStatus !== 'blocked_cohesion_repair' &&
+    project.lifecycleStatus !== 'paused_at_fault' &&
+    (project.cohesionAudit
+      ? project.cohesionAudit.passed &&
+        project.cohesionAudit.missingImports.length === 0 &&
+        project.cohesionAudit.typescriptDiagnosticsCount === 0
+      : true);
+  const exportAllowed = integrityVerified && dashboardsComplete && cohesionPassed;
 
   return (
     <div className="space-y-6">
@@ -175,7 +187,25 @@ export function LivePipelineView({
               </span>
             </span>
           )}
-          {project.lifecycleStatus !== 'ACTIVE_PIPELINE' && (
+          {project.lifecycleStatus === 'COMPLETED' && integrityVerified && dashboardsComplete && !cohesionPassed && (
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-800">
+              <AlertTriangle className="h-4 w-4" />
+              <span>
+                التنزيل محظور: فشل فحص الترابط وترجمة TypeScript ({project.cohesionAudit?.typescriptDiagnosticsCount ?? 0} أخطاء)
+              </span>
+            </span>
+          )}
+          {project.lifecycleStatus !== 'ACTIVE_PIPELINE' && (project.lifecycleStatus === 'paused_at_fault' || project.faultCheckpoint) && (
+            <button
+              type="button"
+              onClick={() => void onResumeProject(project.id)}
+              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-700"
+            >
+              <Play className="h-4 w-4" />
+              <span>استئناف من نقطة التوقف والإصلاح الجراحي</span>
+            </button>
+          )}
+          {project.lifecycleStatus !== 'ACTIVE_PIPELINE' && project.lifecycleStatus !== 'paused_at_fault' && !project.faultCheckpoint && (
             <button
               type="button"
               onClick={() => void onRetryProject(project.id)}
@@ -226,8 +256,141 @@ export function LivePipelineView({
         </div>
       )}
 
+      {/* Paused-at-fault isolated checkpoint banner (Resume-from-Fault) */}
+      {(project.lifecycleStatus === 'paused_at_fault' || project.faultCheckpoint) && (
+        <div className="space-y-4 border border-amber-300 bg-amber-50 p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-amber-950">
+                  توقف معزول عند نقطة الخطأ (بروتوكول الاستئناف الجراحي) —{' '}
+                  <bdi dir="ltr" className="font-code text-xs text-amber-800">
+                    {project.faultCheckpoint?.stage ?? project.escalation?.stageId}
+                  </bdi>
+                </p>
+                <p className="text-sm text-amber-900">
+                  {project.escalation?.summaryAr ?? project.cohesionRepair?.summaryAr}
+                </p>
+                <p className="text-xs text-amber-800 tabular-nums">
+                  تم الحفاظ على {project.faultCheckpoint?.preservedStages.length ?? passedCount} مراحل ناجحة وكافة الملفات المشتقة دون الرجوع للبداية · رمز الخطأ:{' '}
+                  <bdi dir="ltr" className="font-code font-semibold">
+                    {project.faultCheckpoint?.errorCode ?? project.escalation?.reasonCode ?? 'FAULT'}
+                  </bdi>
+                  {project.faultCheckpoint?.targetFile && (
+                    <>
+                      {' · '}الملف المستهدف:{' '}
+                      <bdi dir="ltr" className="font-code font-semibold">
+                        {project.faultCheckpoint.targetFile}
+                      </bdi>
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void onResumeProject(project.id)}
+              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800"
+            >
+              <Play className="h-3.5 w-3.5" />
+              <span>استئناف من نقطة التوقف والإصلاح الجراحي</span>
+            </button>
+          </div>
+
+          {(project.faultCheckpoint?.diagnostics ?? []).length > 0 && (
+            <div className="border border-amber-200 bg-white p-3 text-xs text-slate-800">
+              <p className="mb-1.5 font-semibold text-slate-900">التشخيصات المحفوظة عند نقطة الخطأ:</p>
+              <ul className="space-y-1 font-code text-[11px] text-rose-800" dir="ltr">
+                {(project.faultCheckpoint?.diagnostics ?? []).slice(0, 8).map((diag, idx) => (
+                  <li key={idx}>{diag}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {(project.cohesionRepair?.remainingIssues ?? []).length > 0 && (
+            <div className="overflow-x-auto border border-amber-200 bg-white">
+              <table className="w-full min-w-[540px] border-collapse text-start text-xs">
+                <thead>
+                  <tr className="border-b border-amber-100 bg-amber-50/70 font-semibold text-amber-950">
+                    <th className="px-3 py-2 text-start">الرمز</th>
+                    <th className="px-3 py-2 text-start">الملف</th>
+                    <th className="px-3 py-2 text-start">المعرف / الرمز المفقود</th>
+                    <th className="px-3 py-2 text-start">التفاصيل</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-amber-100">
+                  {(project.cohesionRepair?.remainingIssues ?? []).slice(0, 12).map((issue, idx) => (
+                    <tr key={`${issue.file}-${issue.symbol}-${idx}`}>
+                      <td className="px-3 py-2 font-code text-[11px] font-bold text-rose-700 whitespace-nowrap">{issue.code}</td>
+                      <td dir="ltr" className="px-3 py-2 font-code text-[11px] text-slate-800">{issue.file}</td>
+                      <td dir="ltr" className="px-3 py-2 font-code text-[11px] text-indigo-800">{issue.symbol}</td>
+                      <td className="px-3 py-2 text-slate-700">{issue.message}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Blocked cohesion repair diagnostic banner */}
+      {project.lifecycleStatus === 'blocked_cohesion_repair' && !project.faultCheckpoint && (
+        <div className="space-y-3 border border-rose-300 bg-rose-50 p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" />
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-rose-950">
+                  تم حظر التصدير بعد استنفاد دورات الإصلاح الذاتي (<bdi dir="ltr" className="font-code">blocked_cohesion_repair</bdi>)
+                </p>
+                <p className="text-sm text-rose-900">
+                  {project.cohesionRepair?.summaryAr ?? project.escalation?.summaryAr}
+                </p>
+                <p className="text-xs text-rose-800">
+                  ظل مخزن المصنع الخام محمياً دون أي تعديل (<bdi dir="ltr" className="font-code">masterRepoUntouched = true</bdi>).
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void onResumeProject(project.id)}
+              className="shrink-0 whitespace-nowrap rounded-lg bg-rose-700 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-800"
+            >
+              استئناف من نقطة التوقف
+            </button>
+          </div>
+          {(project.cohesionRepair?.remainingIssues ?? []).length > 0 && (
+            <div className="overflow-x-auto border border-rose-200 bg-white">
+              <table className="w-full min-w-[540px] border-collapse text-start text-xs">
+                <thead>
+                  <tr className="border-b border-rose-100 bg-rose-50/70 font-semibold text-rose-950">
+                    <th className="px-3 py-2 text-start">الرمز</th>
+                    <th className="px-3 py-2 text-start">الملف</th>
+                    <th className="px-3 py-2 text-start">المعرف / الرمز المفقود</th>
+                    <th className="px-3 py-2 text-start">التفاصيل</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-rose-100">
+                  {(project.cohesionRepair?.remainingIssues ?? []).slice(0, 12).map((issue, idx) => (
+                    <tr key={`${issue.file}-${issue.symbol}-${idx}`}>
+                      <td className="px-3 py-2 font-code text-[11px] font-bold text-rose-700 whitespace-nowrap">{issue.code}</td>
+                      <td dir="ltr" className="px-3 py-2 font-code text-[11px] text-slate-800">{issue.file}</td>
+                      <td dir="ltr" className="px-3 py-2 font-code text-[11px] text-indigo-800">{issue.symbol}</td>
+                      <td className="px-3 py-2 text-slate-700">{issue.message}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Escalation banner */}
-      {project.escalation && project.escalation.status === 'OPEN' && (
+      {project.lifecycleStatus !== 'blocked_cohesion_repair' && project.lifecycleStatus !== 'paused_at_fault' && !project.faultCheckpoint && project.escalation && project.escalation.status === 'OPEN' && (
         <div className="flex flex-col gap-3 border border-rose-200 bg-rose-50 p-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" />
@@ -238,10 +401,10 @@ export function LivePipelineView({
           </div>
           <button
             type="button"
-            onClick={() => void onRetryProject(project.id)}
+            onClick={() => void onResumeProject(project.id)}
             className="shrink-0 whitespace-nowrap rounded-lg bg-rose-700 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-800"
           >
-            إعادة المحاولة
+            استئناف من نقطة التوقف
           </button>
         </div>
       )}
@@ -405,6 +568,93 @@ export function LivePipelineView({
                 <bdi dir="ltr" className="font-code text-[11px] text-emerald-700">
                   SHA-256: {project.derivationManifest.masterBundleSha256.slice(0, 22)}...
                 </bdi>
+              </div>
+            )}
+
+            {project.cohesionAudit && (
+              <div className="space-y-2 border border-slate-200 bg-slate-50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-xs font-bold text-slate-900">
+                    بوابة الترابط الموحّد والجاهزية لـ AI Studio ({project.cohesionAudit.totalPackagedFiles} ملفاً)
+                  </h4>
+                  <span className={`text-xs font-bold ${project.cohesionAudit.passed ? 'text-emerald-700' : 'text-rose-700'}`}>
+                    {project.cohesionAudit.passed ? 'ناجح — جاهز للاستيراد' : 'محظور — توجد ملاحظات ترابط'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {project.cohesionAudit.checks.map((chk) => (
+                    <div key={chk.code} className="flex items-center justify-between border border-slate-200 bg-white px-3 py-2 text-xs">
+                      <span className="font-medium text-slate-800">{chk.labelAr}</span>
+                      <span className={chk.passed ? 'shrink-0 font-bold text-emerald-700' : 'shrink-0 font-bold text-rose-700'}>
+                        {chk.passed ? '✓' : '✗'} {chk.detail}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {project.cohesionRepair && project.cohesionRepair.triggered && (
+              <div className="space-y-3 border border-slate-200 bg-white p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-xs font-bold text-slate-900">
+                    سجل وكيل الإصلاح الذاتي للاستيرادات والترجمة ({project.cohesionRepair.cyclesAttempted}/{project.cohesionRepair.maxCycles} دورات)
+                  </h4>
+                  <span
+                    className={`text-xs font-bold ${
+                      project.cohesionRepair.status === 'HEALED'
+                        ? 'text-emerald-700'
+                        : 'text-rose-700'
+                    }`}
+                  >
+                    {project.cohesionRepair.status === 'HEALED' ? 'تم الإصلاح الذاتي بنجاح' : 'blocked_cohesion_repair'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-700">{project.cohesionRepair.summaryAr}</p>
+                <div className="space-y-2">
+                  {project.cohesionRepair.cycles.map((cyc) => (
+                    <div key={cyc.cycle} className="border border-slate-200 bg-slate-50 p-3 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-slate-900">
+                        <span>الدورة {cyc.cycle} · إجراءات منفذة: {cyc.actionsApplied.length}</span>
+                        <span className={cyc.postRepairAuditPassed ? 'text-emerald-700' : 'text-amber-700'}>
+                          متبقي: {cyc.remainingMissingImportsCount} استيراد · {cyc.remainingTscErrorsCount} TS
+                        </span>
+                      </div>
+                      {cyc.actionsApplied.length > 0 && (
+                        <ul className="mt-2 space-y-1 text-[11px] text-slate-600">
+                          {cyc.actionsApplied.slice(0, 6).map((act, idx) => (
+                            <li key={`${cyc.cycle}-${idx}`}>
+                              <bdi dir="ltr" className="font-code text-indigo-700">{act.strategy}</bdi> — {act.detailAr}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {(project.resumeHistory ?? []).length > 0 && (
+              <div className="space-y-2 border border-emerald-200 bg-emerald-50/50 p-4">
+                <h4 className="text-xs font-bold text-emerald-950">
+                  سجل الاستئناف والإصلاح الجراحي من نقاط التوقف ({project.resumeHistory?.length ?? 0})
+                </h4>
+                <div className="space-y-2">
+                  {(project.resumeHistory ?? []).map((rec, idx) => (
+                    <div key={`${rec.fromStage}-${idx}`} className="border border-emerald-200 bg-white p-3 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-slate-900">
+                        <span>
+                          المرحلة:{' '}
+                          <bdi dir="ltr" className="font-code text-indigo-700">{rec.fromStage}</bdi> ·{' '}
+                          <bdi dir="ltr" className="font-code text-slate-600">{rec.errorCode}</bdi>
+                        </span>
+                        <span className="text-emerald-700">{rec.resolved ? 'تم الإصلاح والاستمرار بنجاح' : 'قيد المتابعة'}</span>
+                      </div>
+                      <p className="mt-1 text-slate-700">{rec.summaryAr}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 

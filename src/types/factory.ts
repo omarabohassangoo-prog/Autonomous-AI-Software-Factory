@@ -5,6 +5,8 @@ export type ProjectLifecycle =
   | 'ACTIVE_PIPELINE'
   | 'PAUSED_QUOTA_WAIT'
   | 'ESCALATED_HITL'
+  | 'paused_at_fault'
+  | 'blocked_cohesion_repair'
   | 'COMPLETED'
   | 'FAILED';
 
@@ -51,7 +53,9 @@ export type AnnexSpecCode =
   | 'SPEC_11_CRUD_LOOKUP_OWNERSHIP'
   | 'SPEC_12_NOTIFICATIONS_BENEFICIARY_HOOKS'
   | 'SPEC_13_PRINTING_REPORTING'
-  | 'SPEC_14_FULL_ROLE_DASHBOARDS';
+  | 'SPEC_14_FULL_ROLE_DASHBOARDS'
+  | 'SPEC_15_COHESIVE_ZIP_PACKAGING'
+  | 'SPEC_16_BOOT_ROUTING_ROLE_REDIRECT';
 
 export type ThemeVariant = 'Light' | 'Dark' | 'BlueTheme' | 'HighContrast' | 'Glassmorphism';
 export type BreakpointTarget = 'PHONE_320' | 'TABLET_768' | 'DESKTOP_1280';
@@ -291,6 +295,90 @@ export interface DashboardCompletenessReport {
   roles: RoleDashboardCompletenessItem[];
 }
 
+export interface CohesionAuditCheck {
+  code: string;
+  labelAr: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface CohesionAuditReport {
+  passed: boolean;
+  checkedAt: string;
+  totalPackagedFiles: number;
+  typescriptDiagnosticsCount: number;
+  typescriptErrors: string[];
+  missingImports: string[];
+  circularDependencies: string[];
+  masterRepoLeftoverRefs: string[];
+  missingRequiredConfigs: string[];
+  checks: CohesionAuditCheck[];
+}
+
+export interface CohesionRepairAction {
+  strategy: 'PATH_RECONCILIATION' | 'SCOPED_MODULE_SYNTHESIS' | 'CONTRACT_ALIGNMENT';
+  sourceFile: string;
+  targetPath: string;
+  symbols: string[];
+  detailAr: string;
+}
+
+export interface CohesionRepairCycleRecord {
+  cycle: number;
+  extractedMissingImportsCount: number;
+  extractedTscErrorsCount: number;
+  extractedCircularCount: number;
+  actionsApplied: CohesionRepairAction[];
+  postRepairAuditPassed: boolean;
+  remainingMissingImportsCount: number;
+  remainingTscErrorsCount: number;
+  executedAt: string;
+}
+
+export interface CohesionRepairRemainingIssue {
+  kind: 'MISSING_IMPORT' | 'TYPESCRIPT_ERROR' | 'CIRCULAR_DEPENDENCY' | 'MASTER_REF' | 'CONFIG';
+  file: string;
+  symbol: string;
+  code: string;
+  message: string;
+}
+
+export interface CohesionRepairReport {
+  triggered: boolean;
+  status: 'NOT_NEEDED' | 'HEALED' | 'blocked_cohesion_repair';
+  maxCycles: number;
+  cyclesAttempted: number;
+  masterRepoUntouched: boolean;
+  preservedPassingGates: string[];
+  cycles: CohesionRepairCycleRecord[];
+  remainingIssues: CohesionRepairRemainingIssue[];
+  summaryAr: string;
+  completedAt: string;
+}
+
+export interface FaultCheckpoint {
+  checkpointId: string;
+  stage: StageId;
+  taskId: string;
+  targetFile: string | null;
+  errorCode: string;
+  diagnostics: string[];
+  retryAttemptsUsed: number;
+  maxRetryAttempts: number;
+  preservedStages: StageId[];
+  createdAt: string;
+}
+
+export interface SurgicalResumeRecord {
+  resumedAt: string;
+  fromStage: StageId;
+  errorCode: string;
+  targetFilesTouched: string[];
+  repairedGateCode: string;
+  resolved: boolean;
+  summaryAr: string;
+}
+
 export interface ProjectRecord {
   id: string;
   slug: string;
@@ -314,6 +402,16 @@ export interface ProjectRecord {
   derivationManifest?: DerivationManifestSummary | null;
   masterRepoIntegrity?: boolean;
   dashboardCompleteness?: DashboardCompletenessReport | null;
+  cohesionAudit?: CohesionAuditReport | null;
+  cohesionRepair?: CohesionRepairReport | null;
+  faultCheckpoint?: FaultCheckpoint | null;
+  resumeHistory?: SurgicalResumeRecord[];
+  checkpointEntities?: Array<{
+    key: string;
+    labelAr: string;
+    descriptionEn: string;
+    coreFields: string[];
+  }>;
   lifecycleStatus: ProjectLifecycle;
   currentVersion: string;
   contractLockHash: string | null;

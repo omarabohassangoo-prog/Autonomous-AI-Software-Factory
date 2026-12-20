@@ -24,11 +24,11 @@ const FORBIDDEN_PATTERNS: ReadonlyArray<{ label: string; regex: RegExp }> = [
   { label: 'STUB_PLACEHOLDER', regex: /\b(stub|placeholder\s+screen|not\s+implemented)\b/i },
 ];
 
-function roleSlugOf(roleKey: string): string {
+export function roleSlugOf(roleKey: string): string {
   return roleKey.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'role';
 }
 
-function pascalNameOf(roleKey: string): string {
+export function pascalNameOf(roleKey: string): string {
   return roleKey
     .split(/[^a-zA-Z0-9]+/)
     .filter(Boolean)
@@ -711,8 +711,8 @@ export function buildCompleteRoleDashboardFiles(
     const roleSlug = roleSlugOf(role.roleKey);
     const componentName = `${pascalNameOf(role.roleKey)}DashboardPage`;
 
-    const routesPath = `frontend/src/dashboards/${roleSlug}/dashboard.routes.ts`;
-    const frontendPath = `frontend/src/dashboards/${roleSlug}/DashboardPage.tsx`;
+    const routesPath = `src/dashboards/${roleSlug}/dashboard.routes.ts`;
+    const frontendPath = `src/dashboards/${roleSlug}/DashboardPage.tsx`;
     const backendPath = `backend/routes/dashboards/${roleSlug}.routes.ts`;
 
     const routesCode = buildRoleRoutesSource(role, roleSlug, safeEntities);
@@ -742,7 +742,7 @@ export function buildCompleteRoleDashboardFiles(
     );
   }
 
-  const indexRel = 'frontend/src/dashboards/index.ts';
+  const indexRel = 'src/dashboards/index.ts';
   const indexContent = `// Unified registry of completed per-role dashboards\n${registryExports.join('\n')}\n`;
   const indexAbs = assertWritableInWorkspace(project.id, indexRel);
   fs.mkdirSync(path.dirname(indexAbs), { recursive: true });
@@ -758,8 +758,12 @@ export function auditRoleDashboardsCompleteness(
   const checkedAt = new Date().toISOString();
   const roles: RoleDashboardCompletenessItem[] = project.userRoles.map((role) => {
     const roleSlug = roleSlugOf(role.roleKey);
-    const routesFile = project.files.find((f) => f.path === `frontend/src/dashboards/${roleSlug}/dashboard.routes.ts`);
-    const frontendFile = project.files.find((f) => f.path === `frontend/src/dashboards/${roleSlug}/DashboardPage.tsx`);
+    const routesFile =
+      project.files.find((f) => f.path === `src/dashboards/${roleSlug}/dashboard.routes.ts`) ??
+      project.files.find((f) => f.path === `frontend/src/dashboards/${roleSlug}/dashboard.routes.ts`);
+    const frontendFile =
+      project.files.find((f) => f.path === `src/dashboards/${roleSlug}/DashboardPage.tsx`) ??
+      project.files.find((f) => f.path === `frontend/src/dashboards/${roleSlug}/DashboardPage.tsx`);
     const backendFile = project.files.find((f) => f.path === `backend/routes/dashboards/${roleSlug}.routes.ts`);
 
     const combined = [

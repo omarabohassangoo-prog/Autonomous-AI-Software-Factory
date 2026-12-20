@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Download, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { Download, Play, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import type { ProjectLifecycle, ProjectRecord } from '../types/factory';
 import {
   formatDateTimeAr,
@@ -11,6 +11,7 @@ import {
 interface ProjectsHistoryViewProps {
   projects: ProjectRecord[];
   onOpenProject: (project: ProjectRecord) => void;
+  onResumeProject: (projectId: string) => Promise<void>;
   onRetryProject: (projectId: string) => Promise<void>;
   onDeleteProject: (projectId: string) => Promise<void>;
   onStartNew: () => void;
@@ -19,6 +20,7 @@ interface ProjectsHistoryViewProps {
 export function ProjectsHistoryView({
   projects,
   onOpenProject,
+  onResumeProject,
   onRetryProject,
   onDeleteProject,
   onStartNew,
@@ -78,7 +80,9 @@ export function ProjectsHistoryView({
               { id: 'ALL', label: 'الكل' },
               { id: 'COMPLETED', label: 'مكتمل' },
               { id: 'ACTIVE_PIPELINE', label: 'قيد التنفيذ' },
+              { id: 'paused_at_fault', label: 'متوقف عند خطأ' },
               { id: 'ESCALATED_HITL', label: 'تصعيد بشري' },
+              { id: 'blocked_cohesion_repair', label: 'محظور الترابط' },
             ] as const
           ).map((f) => (
             <button
@@ -148,15 +152,25 @@ export function ProjectsHistoryView({
                       <span>تنزيل ZIP</span>
                     </a>
                   )}
+                  {(project.lifecycleStatus === 'paused_at_fault' || project.faultCheckpoint) && (
+                    <button
+                      type="button"
+                      onClick={() => void onResumeProject(project.id)}
+                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      <span>استئناف من التوقف</span>
+                    </button>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-3">
                   {project.lifecycleStatus !== 'ACTIVE_PIPELINE' && (
                     <button
                       type="button"
-                      onClick={() => void onRetryProject(project.id)}
+                      onClick={() => void (project.faultCheckpoint ? onResumeProject(project.id) : onRetryProject(project.id))}
                       className="inline-flex items-center gap-1 text-xs text-slate-600 hover:text-indigo-700"
-                      title="إعادة تشغيل"
+                      title={project.faultCheckpoint ? 'استئناف من نقطة التوقف' : 'إعادة تشغيل'}
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                     </button>

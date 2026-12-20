@@ -5,7 +5,7 @@ function hashSpec(obj: unknown): string {
   return `sha256:${crypto.createHash('sha256').update(JSON.stringify(obj)).digest('hex')}`;
 }
 
-export const ANNEX_BUNDLE_VERSION = 'annex-1.2.0';
+export const ANNEX_BUNDLE_VERSION = 'annex-1.4.0';
 
 const RAW_SPECS: Array<Omit<RepositorySpecRecord, 'specSha256'>> = [
   {
@@ -322,6 +322,57 @@ const RAW_SPECS: Array<Omit<RepositorySpecRecord, 'specSha256'>> = [
       'zero_todo_stubs_or_coming_soon_placeholders',
       'full_crud_limit_next_prev_and_audit_timestamps',
       'export_blocked_until_100_percent_role_completeness',
+    ],
+  },
+  {
+    specCode: 'SPEC_15_COHESIVE_ZIP_PACKAGING',
+    sortOrder: 15,
+    version: '1.0.0',
+    titleEn: 'Cohesive ZIP Bundle & AI Studio Import Readiness',
+    titleAr: 'تماسك حزمة ZIP وجاهزية الاستيراد في AI Studio',
+    summaryAr: 'تغليف حزمة متماسكة ذات جذر موحّد دون أي اعتماد متبقٍ على مخزن المصنع الخام، مع استيرادات نظيفة وخلو تام من التبعيات الدائرية، وربط كافة الوحدات وعقود الخدمات، وتضمين .env.example والبذور وAI_STUDIO_IMPORT.md واجتياز بناء TypeScript قبل التصدير.',
+    owningAgents: ['architect_agent', 'repo_composer_agent', 'qa_tester_agent', 'packager_agent'],
+    isMandatory: true,
+    contractJson: {
+      single_cohesive_root: true,
+      required_files: ['package.json', 'tsconfig.json', 'vite.config.ts', 'index.html', '.env.example', 'AI_STUDIO_IMPORT.md', 'server.ts', 'src/App.tsx', 'src/wiring/platform.wiring.ts', 'db/seeds/run-seeds.ts', 'manifest.json'],
+      forbidden_leftover_refs: ['repo-library', 'template-library/'],
+      pre_zip_gates: ['typescript_compile', 'clean_imports', 'zero_circular_deps', 'role_dashboards_100_pct', 'archive_checksum'],
+      export_blocker: true,
+    },
+    validationRules: [
+      'single_cohesive_root_and_clean_imports',
+      'zero_circular_dependencies_and_zero_missing_files',
+      'zero_leftover_master_repo_references',
+      'env_example_db_seeds_and_ai_studio_import_present',
+      'pre_zip_typescript_compile_and_checksum_verified',
+    ],
+  },
+  {
+    specCode: 'SPEC_16_BOOT_ROUTING_ROLE_REDIRECT',
+    sortOrder: 16,
+    version: '1.0.0',
+    titleEn: 'Boot Routing & Role-Aware Entry Redirect Specification',
+    titleAr: 'توجيه الإقلاع الافتراضي وإعادة التوجيه حسب الدور (Strict)',
+    summaryAr: 'الإقلاع الافتراضي للزوار على الصفحات العامة (/)، وإعادة التوجيه التلقائي للمستخدمين المصادقين من / و/login و/register و/auth/* إلى لوحة تحكم الدور (/dashboard/{role_slug}) مع حظر الوصول العابر للأدوار (403)، وانتظار اكتمال فحص الجلسة والبصمة دون وميض أو حلقات، وحفظ return_to الآمن ودعم ?public_view=1.',
+    owningAgents: ['architect_agent', 'frontend_coder_agent', 'security_auditor_agent', 'qa_tester_agent', 'packager_agent'],
+    isMandatory: true,
+    contractJson: {
+      guest_default_entry: '/',
+      authenticated_redirect_sources: ['/', '/login', '/register', '/auth/*'],
+      role_dashboard_pattern: '/dashboard/{role_slug}',
+      cross_role_guard: 'forbid_403_or_redirect_own',
+      hydration_safe_anti_flash: true,
+      anti_loop_guard: true,
+      relative_only_return_to: true,
+      public_view_bypass_param: 'public_view=1',
+    },
+    validationRules: [
+      'guest_boots_on_public_landing_page',
+      'authenticated_session_redirects_to_role_dashboard',
+      'cross_role_dashboard_routes_blocked_with_403',
+      'hydration_settled_before_redirect_zero_loops',
+      'relative_only_return_to_and_public_view_1_supported',
     ],
   },
 ];

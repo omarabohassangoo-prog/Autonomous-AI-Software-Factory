@@ -7,6 +7,7 @@ import { createServer as createViteServer } from 'vite';
 import type { ProjectInputPayload, ServiceCode, ServiceTemplateRecord } from './src/types/factory.js';
 import {
   createProjectRecord,
+  resumeProjectFromFault,
   runProjectPipeline,
   subscribeProject,
 } from './server/pipeline.js';
@@ -20,6 +21,8 @@ import {
 } from './server/derivation.js';
 import { loadState, saveState } from './server/store.js';
 import { auditRoleDashboardsCompleteness } from './server/dashboardCompleteness.js';
+import { runSelfHealingCohesionLoop } from './server/cohesionRepairAgent.js';
+import { runZipCohesionAudit } from './server/zipCohesionVerifier.js';
 import { buildProjectZipBuffer } from './server/zipPackager.js';
 
 dotenv.config();
@@ -157,6 +160,59 @@ async function startServer() {
     res.json(report);
   });
 
+  app.get('/api/projects/:id/cohesion-audit', (req, res) => {
+    const project = loadState().projects.find((p) => p.id === req.params.id);
+    if (!project) {
+      res.status(404).json({ error: 'المشروع غير موجود.' });
+      return;
+    }
+    const audit = runZipCohesionAudit(project);
+    project.cohesionAudit = audit;
+    saveState();
+    res.json(audit);
+  });
+
+  app.post('/api/projects/:id/cohesion-repair', (req, res) => {
+    const project = loadState().projects.find((p) => p.id === req.params.id);
+    if (!project) {
+      res.status(404).json({ error: 'المشروع غير موجود.' });
+      return;
+    }
+    const maxCyclesRaw = Number(req.body?.maxCycles ?? 3);
+    const maxCycles = Number.isFinite(maxCyclesRaw) ? Math.min(3, Math.max(2, maxCyclesRaw)) : 3;
+    const initialAudit = runZipCohesionAudit(project);
+    const { finalAudit, repairReport } = runSelfHealingCohesionLoop(project, initialAudit, {
+      maxCycles,
+    });
+    const integrity = verifyMasterRepoAgainstHash(
+      project.derivationManifest?.masterBundleSha256 ?? null,
+    );
+    project.masterRepoIntegrity = integrity.masterRepoIntegrity;
+    project.cohesionAudit = finalAudit;
+    project.cohesionRepair = repairReport;
+
+    const healed =
+      finalAudit.passed &&
+      finalAudit.missingImports.length === 0 &&
+      finalAudit.typescriptDiagnosticsCount === 0 &&
+      integrity.masterRepoIntegrity;
+
+    if (repairReport.status === 'blocked_cohesion_repair' || !healed) {
+      project.lifecycleStatus = 'paused_at_fault';
+    } else {
+      project.lifecycleStatus = 'COMPLETED';
+      project.faultCheckpoint = null;
+      project.escalation = null;
+    }
+    saveState();
+    res.status(healed ? 200 : 409).json({
+      lifecycleStatus: project.lifecycleStatus,
+      cohesionAudit: finalAudit,
+      cohesionRepair: repairReport,
+      masterRepoIntegrity: project.masterRepoIntegrity,
+    });
+  });
+
   app.delete('/api/projects/:id', (req, res) => {
     const state = loadState();
     const idx = state.projects.findIndex((p) => p.id === req.params.id);
@@ -169,17 +225,43 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  app.post('/api/projects/:id/retry', (req, res) => {
+  app.post('/api/projects/:id/resume', async (req, res) => {
+    const project = await resumeProjectFromFault(req.params.id);
+    if (!project) {
+      res.status(404).json({ error: 'المشروع غير موجود.' });
+      return;
+    }
+    res.json(project);
+  });
+
+  app.post('/api/projects/:id/retry', async (req, res) => {
     const project = loadState().projects.find((p) => p.id === req.params.id);
     if (!project) {
       res.status(404).json({ error: 'المشروع غير موجود.' });
       return;
     }
+    const forceFullReset = Boolean(req.body?.fullReset === true);
+    const hasPreservableWork =
+      Boolean(project.faultCheckpoint) ||
+      project.stages.some((s) => s.status === 'PASSED') ||
+      project.files.length > 0;
+
+    // Never restart from Stage 1 or wipe passed stages on fault unless fullReset=true is explicitly requested
+    if (!forceFullReset && hasPreservableWork) {
+      const resumed = await resumeProjectFromFault(project.id);
+      res.json(resumed ?? project);
+      return;
+    }
+
     project.runNumber += 1;
     project.lifecycleStatus = 'ACTIVE_PIPELINE';
     project.escalation = null;
+    project.faultCheckpoint = null;
     project.files = [];
     project.exportManifest = null;
+    project.dashboardCompleteness = null;
+    project.cohesionAudit = null;
+    project.cohesionRepair = null;
     if (Array.isArray(project.specCompliance)) {
       const now = new Date().toISOString();
       project.specCompliance = project.specCompliance.map((item) => ({
@@ -262,6 +344,30 @@ async function startServer() {
           error: `تم حظر التصدير: توجد لوحات أدوار غير مكتملة (${completeness.failedRoleKeys.join(', ')}). يجب اكتمال 100% من لوحات الأدوار قبل التنزيل.`,
           code: 'INCOMPLETE_ROLE_DASHBOARDS',
           dashboardCompleteness: completeness,
+        });
+        return;
+      }
+
+      const cohesionAudit = runZipCohesionAudit(project);
+      project.cohesionAudit = cohesionAudit;
+      if (
+        !cohesionAudit.passed ||
+        cohesionAudit.missingImports.length > 0 ||
+        cohesionAudit.typescriptDiagnosticsCount > 0 ||
+        project.lifecycleStatus === 'blocked_cohesion_repair' ||
+        project.lifecycleStatus === 'paused_at_fault'
+      ) {
+        res.status(409).json({
+          error: 'تم حظر التصدير: المشروع متوقف عند نقطة خطأ أو لم يجتز فحص الترابط وترجمة TypeScript بعد.',
+          code:
+            project.lifecycleStatus === 'paused_at_fault'
+              ? 'paused_at_fault'
+              : project.lifecycleStatus === 'blocked_cohesion_repair'
+                ? 'blocked_cohesion_repair'
+                : 'COHESION_BUILD_FAILED',
+          faultCheckpoint: project.faultCheckpoint ?? null,
+          cohesionAudit,
+          cohesionRepair: project.cohesionRepair ?? null,
         });
         return;
       }

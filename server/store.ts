@@ -89,6 +89,12 @@ export function loadState(): FactoryStateSnapshot {
             gapAnalysis: Array.isArray(p.gapAnalysis) ? p.gapAnalysis : [],
             derivationManifest: p.derivationManifest ?? null,
             masterRepoIntegrity: p.masterRepoIntegrity ?? true,
+            dashboardCompleteness: p.dashboardCompleteness ?? null,
+            cohesionAudit: p.cohesionAudit ?? null,
+            cohesionRepair: p.cohesionRepair ?? null,
+            faultCheckpoint: p.faultCheckpoint ?? null,
+            resumeHistory: Array.isArray(p.resumeHistory) ? p.resumeHistory : [],
+            checkpointEntities: Array.isArray(p.checkpointEntities) ? p.checkpointEntities : undefined,
             exportManifest: p.exportManifest
               ? {
                   ...p.exportManifest,

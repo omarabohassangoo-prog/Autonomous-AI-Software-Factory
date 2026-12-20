@@ -97,7 +97,7 @@ export function loadConfig(source: EnvSource = process.env): AppConfig {
     env,
     port: parsePositiveInt(source.PORT, 3000, 'PORT'),
     defaultLocale,
-    supportedLocales: ['ar', 'en'],
+    supportedLocales: ['ar', 'en'] as const,
     database: {
       engine: parseDatabaseEngine(source.DB_ENGINE),
       url: source.DATABASE_URL?.trim() || 'sqlite://./data/app.db',

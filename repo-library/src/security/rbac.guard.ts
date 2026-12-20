@@ -10,7 +10,8 @@ export function resolvePermissionScope(auth: Nullable<AuthContext>, permission: 
   let best: DataScope = 'NONE';
   const [resource] = permission.split(':');
   for (const entry of auth.permissions) {
-    if (entry.permission === permission || entry.permission === '*:*' || entry.permission === `${resource}:*`) {
+    const entryPerm = entry.permission as string;
+    if (entry.permission === permission || entryPerm === '*:*' || entryPerm === `${resource}:*`) {
       if (SCOPE_RANK[entry.scope] > SCOPE_RANK[best]) best = entry.scope;
     }
   }

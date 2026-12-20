@@ -127,6 +127,16 @@ export default function App() {
     }
   };
 
+  const handleResumeProject = async (projectId: string) => {
+    const res = await fetch(`/api/projects/${projectId}/resume`, { method: 'POST' });
+    if (res.ok) {
+      const updated = (await res.json()) as ProjectRecord;
+      handleProjectUpdate(updated);
+      setSelectedProjectId(updated.id);
+      setView('pipeline');
+    }
+  };
+
   const handleDeleteProject = async (projectId: string) => {
     const res = await fetch(`/api/projects/${projectId}`, { method: 'DELETE' });
     if (res.ok) {
@@ -447,6 +457,7 @@ export default function App() {
             <LivePipelineView
               project={activeProject}
               onProjectUpdate={handleProjectUpdate}
+              onResumeProject={handleResumeProject}
               onRetryProject={handleRetryProject}
               onBack={() => navigate('projects')}
             />
@@ -459,6 +470,7 @@ export default function App() {
                 setSelectedProjectId(project.id);
                 navigate('pipeline');
               }}
+              onResumeProject={handleResumeProject}
               onRetryProject={handleRetryProject}
               onDeleteProject={handleDeleteProject}
               onStartNew={() => navigate('wizard')}
