@@ -1,0 +1,6 @@
+{
+  "name": "مصنع البرمجيات الذكي",
+  "description": "مصنع برمجي متكامل يعمل بوكلاء الذكاء الاصطناعي ضمن خط إنتاج تعاقدي مع إدارة الحصص والتبديل التلقائي وتصدير المشاريع بصيغة ZIP.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

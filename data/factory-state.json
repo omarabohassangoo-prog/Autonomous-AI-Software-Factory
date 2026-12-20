@@ -1,0 +1,614 @@
+{
+  "projects": [],
+  "quotaSlots": [
+    {
+      "id": "slot-gemini-primary",
+      "keySlotAlias": "GEMINI_PRIMARY_HELIUM",
+      "provider": "gemini",
+      "model": "gemini-helium",
+      "tier": 1,
+      "labelAr": "النموذج الأساسي (المستوى 1)",
+      "isLiveBackend": true,
+      "isFreeTier": true,
+      "rpmLimit": 30,
+      "rpmUsed": 0,
+      "tpmLimit": 120000,
+      "tpmUsed": 0,
+      "rpdLimit": 1000,
+      "rpdUsed": 0,
+      "breakerState": "CLOSED",
+      "consecutiveFailures": 0,
+      "cooldownUntil": null,
+      "isEnabled": true
+    },
+    {
+      "id": "slot-gemini-fallback",
+      "keySlotAlias": "GEMINI_FALLBACK_LITE",
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "tier": 2,
+      "labelAr": "النموذج الاحتياطي السريع (المستوى 2)",
+      "isLiveBackend": true,
+      "isFreeTier": true,
+      "rpmLimit": 60,
+      "rpmUsed": 0,
+      "tpmLimit": 200000,
+      "tpmUsed": 0,
+      "rpdLimit": 1500,
+      "rpdUsed": 0,
+      "breakerState": "CLOSED",
+      "consecutiveFailures": 0,
+      "cooldownUntil": null,
+      "isEnabled": true
+    },
+    {
+      "id": "slot-alt-provider",
+      "keySlotAlias": "ALT_PROVIDER_POOL_01",
+      "provider": "external-pool",
+      "model": "configured-external-model",
+      "tier": 3,
+      "labelAr": "مجمع مزود بديل خارجي (المستوى 3)",
+      "isLiveBackend": false,
+      "isFreeTier": false,
+      "rpmLimit": 40,
+      "rpmUsed": 0,
+      "tpmLimit": 100000,
+      "tpmUsed": 0,
+      "rpdLimit": 800,
+      "rpdUsed": 0,
+      "breakerState": "CLOSED",
+      "consecutiveFailures": 0,
+      "cooldownUntil": null,
+      "isEnabled": false
+    },
+    {
+      "id": "slot-local-fallback",
+      "keySlotAlias": "LOCAL_OLLAMA_BACKUP",
+      "provider": "local-runner",
+      "model": "local-structured-coder",
+      "tier": 4,
+      "labelAr": "نموذج محلي للطوارئ (المستوى 4)",
+      "isLiveBackend": false,
+      "isFreeTier": true,
+      "rpmLimit": 20,
+      "rpmUsed": 0,
+      "tpmLimit": 32000,
+      "tpmUsed": 0,
+      "rpdLimit": 5000,
+      "rpdUsed": 0,
+      "breakerState": "CLOSED",
+      "consecutiveFailures": 0,
+      "cooldownUntil": null,
+      "isEnabled": false
+    }
+  ],
+  "failoverEvents": [],
+  "repoCatalog": [
+    {
+      "moduleKey": "public.site_pack",
+      "category": "PUBLIC_PAGES",
+      "categoryLabelAr": "صفحات عامة",
+      "displayNameAr": "حزمة الصفحات العامة والتعريفية",
+      "descriptionAr": "صفحة رئيسية، من نحن، تواصل معنا، الأسعار والخدمات، الأسئلة الشائعة، الشروط والخصوصية، وصفحات 404 و500.",
+      "version": "2.0.0",
+      "supportedStacks": [
+        "typescript-node-react",
+        "php-8.3",
+        "nodejs-express",
+        "python-fastapi"
+      ],
+      "pagesAr": [
+        "الرئيسية",
+        "من نحن",
+        "تواصل معنا",
+        "الأسعار والخدمات",
+        "الأسئلة الشائعة",
+        "الشروط والخصوصية",
+        "خطأ 404 / 500"
+      ],
+      "placeholders": [
+        "{{app_name_ar}}",
+        "{{tagline_ar}}",
+        "{{contact_email}}"
+      ],
+      "rtlCompliant": true,
+      "mandatory": true
+    },
+    {
+      "moduleKey": "auth.full_suite",
+      "category": "AUTH_PAGES",
+      "categoryLabelAr": "صفحات المصادقة",
+      "displayNameAr": "منظومة المصادقة والأمان الكاملة",
+      "descriptionAr": "تسجيل الدخول، إنشاء حساب، استعادة وإعادة تعيين كلمة المرور، التحقق عبر البريد أو OTP، تنبيه انتهاء الجلسة، والتحقق الثنائي 2FA.",
+      "version": "2.1.0",
+      "supportedStacks": [
+        "typescript-node-react",
+        "php-8.3",
+        "nodejs-express",
+        "python-fastapi"
+      ],
+      "pagesAr": [
+        "تسجيل الدخول",
+        "إنشاء حساب",
+        "نسيت كلمة المرور",
+        "إعادة التعيين",
+        "التحقق بالـ OTP",
+        "انتهاء الجلسة",
+        "التحقق الثنائي 2FA"
+      ],
+      "placeholders": [
+        "{{session_ttl_min}}",
+        "{{enable_2fa}}",
+        "{{require_otp}}"
+      ],
+      "rtlCompliant": true,
+      "mandatory": true
+    },
+    {
+      "moduleKey": "dashboard.admin",
+      "category": "ADMIN_DASHBOARD",
+      "categoryLabelAr": "لوحة تحكم مدير المنصة",
+      "displayNameAr": "لوحة إدارة النظام والصلاحيات",
+      "descriptionAr": "إحصائيات النظام، إدارة المستخدمين، مصفوفة الأدوار والصلاحيات RBAC، سجل التدقيق، صحة النظام، الإعدادات العامة، ولوحات الخدمات المدمجة.",
+      "version": "2.0.0",
+      "supportedStacks": [
+        "typescript-node-react",
+        "php-8.3",
+        "nodejs-express",
+        "python-fastapi"
+      ],
+      "pagesAr": [
+        "الإحصائيات العامة",
+        "إدارة المستخدمين",
+        "مصفوفة RBAC",
+        "سجل التدقيق",
+        "صحة النظام",
+        "إعدادات المنصة"
+      ],
+      "placeholders": [
+        "{{app_name_ar}}",
+        "{{export_formats}}"
+      ],
+      "rtlCompliant": true,
+      "mandatory": true
+    },
+    {
+      "moduleKey": "dashboard.client",
+      "category": "CLIENT_DASHBOARD",
+      "categoryLabelAr": "لوحة تحكم العميل",
+      "displayNameAr": "بوابة العميل والمدفوعات",
+      "descriptionAr": "الملف الشخصي، الطلبات والعمليات النشطة، الفواتير والمدفوعات عبر PayPal، الإشعارات، وتذاكر الدعم الفني.",
+      "version": "2.0.0",
+      "supportedStacks": [
+        "typescript-node-react",
+        "php-8.3",
+        "nodejs-express",
+        "python-fastapi"
+      ],
+      "pagesAr": [
+        "الملف الشخصي",
+        "الطلبات النشطة",
+        "الفواتير والمدفوعات",
+        "الإشعارات",
+        "تذاكر الدعم"
+      ],
+      "placeholders": [
+        "{{primary_entity_ar}}",
+        "{{currency_code}}"
+      ],
+      "rtlCompliant": true,
+      "mandatory": false
+    },
+    {
+      "moduleKey": "dashboard.shared_user",
+      "category": "SHARED_USER_DASHBOARD",
+      "categoryLabelAr": "صفحات مشتركة بين لوحات التحكم",
+      "displayNameAr": "الوحدات المشتركة للمستخدمين",
+      "descriptionAr": "إعدادات الملف الشخصي، مركز الإشعارات الموحد، المراسلات الداخلية، سجل النشاط الشخصي، ومدير الملفات والمرفقات.",
+      "version": "1.8.0",
+      "supportedStacks": [
+        "typescript-node-react",
+        "php-8.3",
+        "nodejs-express",
+        "python-fastapi"
+      ],
+      "pagesAr": [
+        "إعدادات الحساب",
+        "مركز الإشعارات",
+        "المراسلات الداخلية",
+        "سجل النشاط",
+        "مدير الملفات"
+      ],
+      "placeholders": [
+        "{{max_upload_mb}}",
+        "{{retention_days}}"
+      ],
+      "rtlCompliant": true,
+      "mandatory": true
+    },
+    {
+      "moduleKey": "dashboard.extensible_role",
+      "category": "EXTENSIBLE_ROLE_TPL",
+      "categoryLabelAr": "قالب لوحة تحكم قابلة للتوسع",
+      "displayNameAr": "قالب الدور المخصص والمستقبلي",
+      "descriptionAr": "هيكل معياري مرن يتيح إنشاء لوحة تحكم عربية RTL لأي دور حالي أو مستقبلي تلقائياً عبر إعدادات RBAC دون إعادة بناء الواجهة.",
+      "version": "2.1.0",
+      "supportedStacks": [
+        "typescript-node-react",
+        "php-8.3",
+        "nodejs-express",
+        "python-fastapi"
+      ],
+      "pagesAr": [
+        "غلاف RTL موحد",
+        "مؤشرات الأداء الديناميكية",
+        "جدول CRUD مرتبط بالصلاحيات",
+        "إجراءات سريعة مفلترة"
+      ],
+      "placeholders": [
+        "{{role_key}}",
+        "{{role_label_ar}}",
+        "{{route_prefix}}"
+      ],
+      "rtlCompliant": true,
+      "mandatory": true
+    }
+  ],
+  "serviceConfigs": [
+    {
+      "serviceCode": "SMS",
+      "displayNameAr": "خدمة إرسال SMS",
+      "descriptionAr": "محول مستقل عن المزود لإرسال رموز التحقق OTP وتنبيهات النظام.",
+      "isEnabled": true,
+      "mode": "SANDBOX",
+      "activeProvider": "unifonic",
+      "supportedProviders": [
+        "unifonic",
+        "twilio",
+        "vonage",
+        "sandbox"
+      ],
+      "publicConfig": {
+        "sender_id": "FACTORY-APP",
+        "region": "MENA"
+      },
+      "hasSecretConfigured": false,
+      "lastTestedAt": null,
+      "lastTestStatus": "UNTESTED"
+    },
+    {
+      "serviceCode": "EMAIL",
+      "displayNameAr": "خدمة إرسال Email",
+      "descriptionAr": "إرسال رسائل البريد الإلكتروني التفاعلية والفواتير عبر SMTP أو API.",
+      "isEnabled": true,
+      "mode": "SANDBOX",
+      "activeProvider": "smtp",
+      "supportedProviders": [
+        "smtp",
+        "resend",
+        "ses",
+        "sandbox"
+      ],
+      "publicConfig": {
+        "smtp_host": "smtp.example.org",
+        "smtp_port": "587",
+        "from_address": "noreply@example.org"
+      },
+      "hasSecretConfigured": false,
+      "lastTestedAt": null,
+      "lastTestStatus": "UNTESTED"
+    },
+    {
+      "serviceCode": "WHATSAPP",
+      "displayNameAr": "خدمة إرسال WhatsApp",
+      "descriptionAr": "إرسال الإشعارات والرسائل الآلية واستقبال الويب هوك عبر واجهة WhatsApp Business.",
+      "isEnabled": true,
+      "mode": "SANDBOX",
+      "activeProvider": "meta_cloud",
+      "supportedProviders": [
+        "meta_cloud",
+        "twilio_whatsapp",
+        "sandbox"
+      ],
+      "publicConfig": {
+        "phone_number_id": "000000000000",
+        "default_lang": "ar"
+      },
+      "hasSecretConfigured": false,
+      "lastTestedAt": null,
+      "lastTestStatus": "UNTESTED"
+    },
+    {
+      "serviceCode": "PAYPAL",
+      "displayNameAr": "خدمة الدفع PayPal",
+      "descriptionAr": "إنشاء طلبات الدفع، التحقق من العمليات، استقبال Webhooks، وتسجيل المعاملات المالية.",
+      "isEnabled": true,
+      "mode": "SANDBOX",
+      "activeProvider": "paypal_rest_v2",
+      "supportedProviders": [
+        "paypal_rest_v2",
+        "sandbox"
+      ],
+      "publicConfig": {
+        "currency": "USD",
+        "return_url": "https://app.example.org/payments/return",
+        "cancel_url": "https://app.example.org/payments/cancel"
+      },
+      "hasSecretConfigured": false,
+      "lastTestedAt": null,
+      "lastTestStatus": "UNTESTED"
+    }
+  ],
+  "serviceTemplates": [
+    {
+      "id": "tpl-sms-otp",
+      "serviceCode": "SMS",
+      "templateKey": "otp_verification",
+      "titleAr": "رمز التحقق عبر رسالة نصية",
+      "subjectAr": "",
+      "bodyAr": "مرحباً {{user_name}}، رمز التحقق الخاص بك في {{app_name}} هو: {{otp_code}}. صالح لمدة 5 دقائق.",
+      "allowedPlaceholders": [
+        "user_name",
+        "app_name",
+        "otp_code"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-20T06:00:00Z"
+    },
+    {
+      "id": "tpl-email-reset",
+      "serviceCode": "EMAIL",
+      "templateKey": "password_reset",
+      "titleAr": "إعادة تعيين كلمة المرور",
+      "subjectAr": "طلب إعادة تعيين كلمة المرور - {{app_name}}",
+      "bodyAr": "مرحباً {{user_name}}، يمكنك إعادة تعيين كلمة المرور الخاصة بك عبر الرابط التالي: {{reset_link}}. إذا لم تطلب ذلك يرجى تجاهل هذه الرسالة.",
+      "allowedPlaceholders": [
+        "user_name",
+        "app_name",
+        "reset_link"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-20T06:00:00Z"
+    },
+    {
+      "id": "tpl-wa-invoice",
+      "serviceCode": "WHATSAPP",
+      "templateKey": "invoice_paid",
+      "titleAr": "تأكيد سداد الفاتورة",
+      "subjectAr": "",
+      "bodyAr": "شكراً لك {{user_name}}، تم استلام مبلغ {{amount}} {{currency}} بنجاح للفاتورة رقم {{invoice_id}} عبر PayPal.",
+      "allowedPlaceholders": [
+        "user_name",
+        "amount",
+        "currency",
+        "invoice_id"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-20T06:00:00Z"
+    }
+  ],
+  "serviceLogs": [],
+  "rolePresets": [
+    {
+      "presetKey": "law_firm",
+      "labelAr": "نظام إدارة مكتب محامي",
+      "sampleProjectNameAr": "نظام إدارة مكتب محامي",
+      "sampleProjectNameEn": "Law Firm Management System",
+      "sampleSpecsAr": "نظام متكامل لإدارة القضايا القانونية، جدول الجلسات والمرافعات، أرشيف المذكرات والعقود، الفواتير والمدفوعات عبر PayPal، وتنبيهات الموكلين عبر SMS وWhatsApp مع صلاحيات مستقلة لكل دور.",
+      "roles": [
+        {
+          "roleKey": "office_manager",
+          "roleLabelAr": "مدير المكتب",
+          "roleLabelEn": "Office Manager",
+          "dataScope": "ALL",
+          "templateType": "ADMIN",
+          "hierarchyLevel": 95
+        },
+        {
+          "roleKey": "lawyer",
+          "roleLabelAr": "محامي",
+          "roleLabelEn": "Lawyer",
+          "dataScope": "ASSIGNED",
+          "templateType": "EXTENSIBLE",
+          "hierarchyLevel": 70
+        },
+        {
+          "roleKey": "legal_assistant",
+          "roleLabelAr": "مساعد قانوني",
+          "roleLabelEn": "Legal Assistant",
+          "dataScope": "ASSIGNED",
+          "templateType": "EXTENSIBLE",
+          "hierarchyLevel": 50
+        },
+        {
+          "roleKey": "accountant",
+          "roleLabelAr": "محاسب",
+          "roleLabelEn": "Accountant",
+          "dataScope": "ALL",
+          "templateType": "EXTENSIBLE",
+          "hierarchyLevel": 65
+        },
+        {
+          "roleKey": "secretary",
+          "roleLabelAr": "سكرتير",
+          "roleLabelEn": "Secretary",
+          "dataScope": "TEAM",
+          "templateType": "EXTENSIBLE",
+          "hierarchyLevel": 45
+        },
+        {
+          "roleKey": "client",
+          "roleLabelAr": "عميل",
+          "roleLabelEn": "Client",
+          "dataScope": "OWN",
+          "templateType": "CLIENT",
+          "hierarchyLevel": 15
+        }
+      ]
+    },
+    {
+      "presetKey": "school",
+      "labelAr": "نظام إدارة مدرسة",
+      "sampleProjectNameAr": "نظام إدارة مدرسة",
+      "sampleProjectNameEn": "School Management System",
+      "sampleSpecsAr": "نظام لإدارة شؤون الطلاب والمعلمين، الفصول والجداول الدراسية، رصد الدرجات والحضور، سداد الأقساط عبر PayPal، إعارة كتب المكتبة، وربط أولياء الأمور بأبنائهم مع إشعارات فورية.",
+      "roles": [
+        {
+          "roleKey": "principal",
+          "roleLabelAr": "مدير المدرسة",
+          "roleLabelEn": "Principal",
+          "dataScope": "ALL",
+          "templateType": "ADMIN",
+          "hierarchyLevel": 95
+        },
+        {
+          "roleKey": "teacher",
+          "roleLabelAr": "معلم",
+          "roleLabelEn": "Teacher",
+          "dataScope": "ASSIGNED",
+          "templateType": "EXTENSIBLE",
+          "hierarchyLevel": 70
+        },
+        {
+          "roleKey": "student",
+          "roleLabelAr": "طالب",
+          "roleLabelEn": "Student",
+          "dataScope": "OWN",
+          "templateType": "CLIENT",
+          "hierarchyLevel": 20
+        },
+        {
+          "roleKey": "parent",
+          "roleLabelAr": "ولي أمر",
+          "roleLabelEn": "Parent",
+          "dataScope": "LINKED",
+          "templateType": "CLIENT",
+          "hierarchyLevel": 25
+        },
+        {
+          "roleKey": "accountant",
+          "roleLabelAr": "محاسب",
+          "roleLabelEn": "Accountant",
+          "dataScope": "ALL",
+          "templateType": "EXTENSIBLE",
+          "hierarchyLevel": 65
+        },
+        {
+          "roleKey": "supervisor",
+          "roleLabelAr": "مشرف / أمين مكتبة",
+          "roleLabelEn": "Supervisor",
+          "dataScope": "TEAM",
+          "templateType": "EXTENSIBLE",
+          "hierarchyLevel": 55
+        }
+      ]
+    },
+    {
+      "presetKey": "social_media",
+      "labelAr": "منصة تواصل اجتماعي",
+      "sampleProjectNameAr": "منصة تواصل اجتماعي",
+      "sampleProjectNameEn": "Social Media Platform",
+      "sampleSpecsAr": "منصة لنشر المحتوى والتعليقات والتفاعل، طابور مراقبة البلاغات، أدوات تحليلات وأرباح لصناع المحتوى الموثقين، إدارة حملات إعلانية مدفوعة عبر PayPal، وتوثيق الحسابات بالـ OTP.",
+      "roles": [
+        {
+          "roleKey": "super_admin",
+          "roleLabelAr": "مدير النظام",
+          "roleLabelEn": "Super Admin",
+          "dataScope": "ALL",
+          "templateType": "ADMIN",
+          "hierarchyLevel": 100
+        },
+        {
+          "roleKey": "moderator",
+          "roleLabelAr": "مراقب محتوى",
+          "roleLabelEn": "Content Moderator",
+          "dataScope": "ALL",
+          "templateType": "EXTENSIBLE",
+          "hierarchyLevel": 70
+        },
+        {
+          "roleKey": "verified_creator",
+          "roleLabelAr": "صانع محتوى",
+          "roleLabelEn": "Verified Creator",
+          "dataScope": "OWN",
+          "templateType": "EXTENSIBLE",
+          "hierarchyLevel": 40
+        },
+        {
+          "roleKey": "advertiser",
+          "roleLabelAr": "معلن",
+          "roleLabelEn": "Advertiser",
+          "dataScope": "OWN",
+          "templateType": "EXTENSIBLE",
+          "hierarchyLevel": 35
+        },
+        {
+          "roleKey": "regular_user",
+          "roleLabelAr": "مستخدم عادي",
+          "roleLabelEn": "Regular User",
+          "dataScope": "OWN",
+          "templateType": "CLIENT",
+          "hierarchyLevel": 15
+        }
+      ]
+    },
+    {
+      "presetKey": "restaurant",
+      "labelAr": "نظام إدارة مطعم",
+      "sampleProjectNameAr": "نظام إدارة مطعم",
+      "sampleProjectNameEn": "Restaurant Management System",
+      "sampleSpecsAr": "نظام متكامل لإدارة قائمة الطعام والطاولات، نقطة بيع سريعة للكاشير، شاشة طلبات المطبخ الحية للشيف، تطبيق النادل، متابعة مناديب التوصيل مع تأكيد التسليم بالـ OTP، وطلبات العملاء والدفع.",
+      "roles": [
+        {
+          "roleKey": "restaurant_manager",
+          "roleLabelAr": "مدير المطعم",
+          "roleLabelEn": "Restaurant Manager",
+          "dataScope": "ALL",
+          "templateType": "ADMIN",
+          "hierarchyLevel": 95
+        },
+        {
+          "roleKey": "cashier",
+          "roleLabelAr": "كاشير",
+          "roleLabelEn": "Cashier",
+          "dataScope": "TEAM",
+          "templateType": "EXTENSIBLE",
+          "hierarchyLevel": 55
+        },
+        {
+          "roleKey": "chef",
+          "roleLabelAr": "شيف / مطبخ",
+          "roleLabelEn": "Chef",
+          "dataScope": "TEAM",
+          "templateType": "EXTENSIBLE",
+          "hierarchyLevel": 60
+        },
+        {
+          "roleKey": "waiter",
+          "roleLabelAr": "نادل",
+          "roleLabelEn": "Waiter",
+          "dataScope": "ASSIGNED",
+          "templateType": "EXTENSIBLE",
+          "hierarchyLevel": 45
+        },
+        {
+          "roleKey": "delivery_driver",
+          "roleLabelAr": "مندوب توصيل",
+          "roleLabelEn": "Delivery Driver",
+          "dataScope": "ASSIGNED",
+          "templateType": "EXTENSIBLE",
+          "hierarchyLevel": 35
+        },
+        {
+          "roleKey": "customer",
+          "roleLabelAr": "عميل",
+          "roleLabelEn": "Customer",
+          "dataScope": "OWN",
+          "templateType": "CLIENT",
+          "hierarchyLevel": 15
+        }
+      ]
+    }
+  ],
+  "simulateNext429": false
+}
